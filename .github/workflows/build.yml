@@ -1,122 +1,198 @@
+# 工作流名称：构建 geoip 文件
 name: Build geoip files
+
+# 触发条件配置
 on:
+  # 允许手动触发工作流
   workflow_dispatch:
+  # 定时触发：每周四 00:00 UTC（北京时间每周四 08:00）
   schedule:
     - cron: "0 0 * * 4"
+  # 当推送到 master 分支时触发
   push:
     branches:
       - master
+    # 忽略以下路径的变更，这些文件的修改不会触发工作流
     paths-ignore:
       - ".gitignore"
       - "LICENSE*"
       - "*.md"
+
+# 任务列表
 jobs:
+  # 构建任务
   build:
     name: Build
+    # 运行环境：使用最新的 Ubuntu 系统
     runs-on: ubuntu-latest
+    # 步骤列表
     steps:
+      # 步骤 1: 检出代码仓库
       - name: Checkout codebase
         uses: actions/checkout@v5
         with:
+          # 获取完整的 Git 历史记录（fetch-depth: 0 表示获取所有历史）
           fetch-depth: 0
 
+      # 步骤 2: 设置 Go 环境
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
+          # 从 go.mod 文件中读取 Go 版本号并自动安装对应版本
           go-version-file: ./go.mod
 
+      # 步骤 3: 设置环境变量
       - name: Set variables
         run: |
+          # 设置标签名称：使用当前日期时间（格式：年月日时分）
           echo "TAG_NAME=$(date +%Y%m%d%H%M)" >> $GITHUB_ENV
+          # 设置发布名称：与标签名称相同
           echo "RELEASE_NAME=$(date +%Y%m%d%H%M)" >> $GITHUB_ENV
         shell: bash
 
+      # 步骤 4: 下载 GeoLite2 数据库
       - name: Download GeoLite2 databases
         env:
+          # 从 GitHub Secrets 中获取 MaxMind GeoLite2 许可证密钥
           LICENSE_KEY: ${{ secrets.MAXMIND_GEOLITE2_LICENSE }}
         run: |
+          # 创建输出目录
           mkdir -p output
+          # 下载 GeoLite2-ASN 数据库（tar.gz 格式）
           curl -L "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-ASN&license_key=${LICENSE_KEY}&suffix=tar.gz" -o ./output/GeoLite2-ASN.tar.gz
+          # 下载 GeoLite2-ASN 数据库（CSV 格式，zip 压缩）
           curl -L "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-ASN-CSV&license_key=${LICENSE_KEY}&suffix=zip" -o ./output/GeoLite2-ASN-CSV.zip
+          # 下载 GeoLite2-Country 数据库（tar.gz 格式）
           curl -L "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country&license_key=${LICENSE_KEY}&suffix=tar.gz" -o ./output/GeoLite2-Country.tar.gz
+          # 下载 GeoLite2-Country 数据库（CSV 格式，zip 压缩）
           curl -L "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country-CSV&license_key=${LICENSE_KEY}&suffix=zip" -o ./output/GeoLite2-Country-CSV.zip
 
+      # 步骤 5: 准备 GeoLite2 数据库
       - name: Prepare GeoLite2 databases
         run: |
+          # 将下载的压缩文件复制到当前目录
           cp ./output/{*.gz,*.zip} ./
+          # 解压 GeoLite2-Country CSV 压缩包
           unzip GeoLite2-Country-CSV.zip
+          # 解压 GeoLite2-ASN CSV 压缩包
           unzip GeoLite2-ASN-CSV.zip
+          # 解压 GeoLite2-Country tar.gz 压缩包
           tar -xvzf GeoLite2-Country.tar.gz
+          # 解压 GeoLite2-ASN tar.gz 压缩包
           tar -xvzf GeoLite2-ASN.tar.gz
 
+          # 复制 MMDB 格式文件到输出目录
           cp GeoLite2-Country_*/*.mmdb ./output/
           cp GeoLite2-ASN_*/*.mmdb ./output/
+          # 复制 CSV 格式文件到输出目录（包括区块文件和英文、简体中文位置文件）
           cp GeoLite2-Country-CSV_*/{GeoLite2-Country-Blocks-*,GeoLite2-Country-Locations-en,GeoLite2-Country-Locations-zh-CN}.csv ./output/
+          # 复制 ASN CSV 文件到输出目录
           cp GeoLite2-ASN-CSV_*/*.csv ./output/
 
+          # 创建 geolite2 目录用于存放原始 CSV 文件
           mkdir -p geolite2
+          # 将所有 Country CSV 文件复制到 geolite2 目录
           cp GeoLite2-Country-CSV_*/*.csv ./geolite2/
+          # 将所有 ASN CSV 文件复制到 geolite2 目录
           cp GeoLite2-ASN-CSV_*/*.csv ./geolite2/
 
+      # 步骤 6: 构建 geoip 文件
       - name: Build geoip files
         run: |
+          # 编译项目
           go build ./
+          # 运行转换命令，使用配置文件生成各种格式的 geoip 文件
           ./geoip convert -c ./config.json
 
+      # 步骤 7: 验证 MMDB 文件
       - name: Verify mmdb files
         run: |
+          # 切换到输出目录，如果失败则退出
           cd ./output || exit 1
+          # 安装 MMDB 验证工具
           go install -v github.com/maxmind/mmdbverify@latest
+          # 遍历所有 MMDB 文件并进行验证
           for name in $(ls *.mmdb); do
             $(go env GOPATH)/bin/mmdbverify -file ${name}
           done
 
+      # 步骤 8: 为 dat 文件生成 SHA256 校验和
       - name: Generate sha256 checksum for dat files
         run: |
+          # 切换到输出目录
           cd ./output || exit 1
+          # 为每个 dat 文件生成对应的 SHA256 校验和文件
           for name in $(ls *.dat); do
             sha256sum ${name} > ./${name}.sha256sum
           done
 
+      # 步骤 9: 为 MMDB 文件生成 SHA256 校验和
       - name: Generate sha256 checksum for mmdb files
         run: |
+          # 切换到输出目录
           cd ./output || exit 1
+          # 为每个 MMDB 文件生成对应的 SHA256 校验和文件
           for name in $(ls *.mmdb); do
             sha256sum ${name} > ./${name}.sha256sum
           done
 
+      # 步骤 10: 将构建产物推送到 release 分支
       - name: Git push assets to "release" branch
         run: |
+          # 切换到输出目录
           cd output || exit 1
+          # 初始化 Git 仓库
           git init
+          # 配置 Git 用户名称（使用 GitHub Actions bot）
           git config --local user.name "github-actions[bot]"
+          # 配置 Git 用户邮箱
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 创建并切换到 release 分支
           git checkout -b release
+          # 添加所有文件到暂存区
           git add -A
+          # 提交更改，提交信息为发布名称
           git commit -m "${{ env.RELEASE_NAME }}"
+          # 添加远程仓库地址（使用 GitHub Token 进行身份验证）
           git remote add geoip "https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}"
+          # 强制推送到 release 分支（-f 表示强制覆盖，-u 表示设置上游分支）
           git push -f -u geoip release
 
+      # 步骤 11: 清除 jsDelivr CDN 缓存
       - name: Purge jsdelivr CDN
         run: |
+          # 切换到输出目录
           cd output || exit 1
+          # 遍历所有文件，请求 jsDelivr CDN 清除对应的缓存
           for file in $(ls); do
             curl -i "https://purge.jsdelivr.net/gh/${{ github.repository }}@release/${file}"
           done
 
+      # 步骤 12: 删除不需要的文件，避免发布到 GitHub Release
       - name: Remove some files to avoid publishing to GitHub release
         run: |
+          # 删除压缩文件（.gz 和 .zip）
           rm -rf ./output/*.{gz,zip}
+          # 删除 GeoLite2 CSV 原始文件
           rm -rf ./output/GeoLite2-*.csv
+          # 删除 GeoLite2 MMDB 原始文件
           rm -rf ./output/GeoLite2-*.mmdb
+          # 删除 GeoLite2 文件的校验和文件
           rm -rf ./output/GeoLite2-*.sha256sum
+          # 删除中间构建目录（clash, dat, mrs, nginx, srs, surge, text）
           rm -rf ./output/{clash,dat,mrs,nginx,srs,surge,text}
 
+      # 步骤 13: 上传文件到 GitHub Release
       - name: Upload files to GitHub release
         uses: svenstaro/upload-release-action@v2
         with:
+          # 使用 GitHub Token 进行身份验证
           repo_token: ${{ secrets.GITHUB_TOKEN }}
+          # 启用文件通配符匹配
           file_glob: true
+          # 上传输出目录下的所有文件
           file: ./output/*
+          # 使用环境变量中的发布名称
           release_name: ${{ env.RELEASE_NAME }}
+          # 使用环境变量中的标签名称
           tag: ${{ env.TAG_NAME }}

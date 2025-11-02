@@ -1,3 +1,5 @@
+// maxmind_country_csv_in.go MaxMind GeoLite2 Country CSV 输入插件
+// 从 MaxMind GeoLite2 Country CSV 文件中读取 IP/CIDR 数据（按国家代码组织）
 package maxmind
 
 import (
@@ -13,7 +15,9 @@ import (
 )
 
 const (
+	// TypeGeoLite2CountryCSVIn 插件类型标识符
 	TypeGeoLite2CountryCSVIn = "maxmindGeoLite2CountryCSV"
+	// DescGeoLite2CountryCSVIn 插件描述
 	DescGeoLite2CountryCSVIn = "Convert MaxMind GeoLite2 country CSV data to other formats"
 )
 

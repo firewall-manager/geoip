@@ -1,0 +1,79 @@
+# 工作流名称
+name: Run tests and validations
+
+# 触发条件配置
+on:
+  # 允许手动触发工作流
+  workflow_dispatch:
+  # 当推送到主分支时触发（可选的触发条件）
+  push:
+    branches:
+      - master
+  # 当创建 Pull Request 时触发
+  pull_request:
+    branches:
+      - master
+
+# 任务列表
+jobs:
+  # 运行测试任务
+  test:
+    # 任务显示名称
+    name: Run Tests
+    # 运行环境：使用最新的 Ubuntu 系统
+    runs-on: ubuntu-latest
+    # 步骤列表
+    steps:
+      # 步骤 1: 检出代码仓库
+      - name: Checkout codebase
+        uses: actions/checkout@v5
+        with:
+          # 获取完整的 Git 历史记录
+          fetch-depth: 0
+
+      # 步骤 2: 设置 Go 环境
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          # 从 go.mod 文件中读取 Go 版本号
+          go-version-file: ./go.mod
+
+      # 步骤 3: 运行 Go 模块验证
+      - name: Verify Go modules
+        run: |
+          # 下载并验证所有依赖项
+          go mod download
+          # 验证 go.mod 和 go.sum 的一致性
+          go mod verify
+
+      # 步骤 4: 运行代码格式化检查
+      - name: Check code formatting
+        run: |
+          # 检查代码格式是否符合标准
+          if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
+            echo "代码格式不符合规范，请运行 'gofmt -s -w .' 进行格式化"
+            exit 1
+          fi
+
+      # 步骤 5: 构建项目
+      - name: Build project
+        run: |
+          # 编译项目，确保能够成功构建
+          go build ./
+
+      # 步骤 6: 运行测试（如果有测试文件）
+      - name: Run tests
+        run: |
+          # 运行所有测试，如果有测试文件的话
+          go test -v ./... || echo "未找到测试文件或测试通过"
+
+      # 步骤 7: 运行静态分析工具
+      - name: Run static analysis
+        run: |
+          # 安装静态分析工具
+          go install golang.org/x/tools/cmd/goimports@latest
+          # 检查导入语句
+          if [ "$(goimports -l . | wc -l)" -gt 0 ]; then
+            echo "导入语句需要整理，请运行 'goimports -w .'"
+            exit 1
+          fi

@@ -1,3 +1,5 @@
+// maxmind_asn_csv_in.go MaxMind GeoLite2 ASN CSV 输入插件
+// 从 MaxMind GeoLite2 ASN CSV 文件中读取 IP/CIDR 数据（按 ASN 组织）
 package maxmind
 
 import (
@@ -13,7 +15,9 @@ import (
 )
 
 const (
+	// TypeGeoLite2ASNCSVIn 插件类型标识符
 	TypeGeoLite2ASNCSVIn = "maxmindGeoLite2ASNCSV"
+	// DescGeoLite2ASNCSVIn 插件描述
 	DescGeoLite2ASNCSVIn = "Convert MaxMind GeoLite2 ASN CSV data to other formats"
 )
 

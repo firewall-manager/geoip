@@ -1,24 +1,43 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
+# Dependabot 配置文件
+# 使用 Dependabot 版本更新功能，需要指定要更新的包生态系统及其清单文件位置
+# 完整的配置选项文档请参阅：
 # https://help.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
 
+# 配置文件版本号（必须为 2）
 version: 2
+
+# 更新配置列表
 updates:
+  # 配置项 1: GitHub Actions 工作流依赖更新
   - package-ecosystem: "github-actions"
+    # 清单文件所在目录（"/" 表示仓库根目录）
     directory: "/"
+    # 更新计划配置
     schedule:
+      # 检查更新频率：每天检查一次
       interval: "daily"
+      # 时区设置：使用中国标准时间（UTC+8）
       timezone: "Asia/Shanghai"
+      # 检查时间：每天 07:00（北京时间）
       time: "07:00"
+    # Pull Request 分支命名配置
     pull-request-branch-name:
+      # 分支名称分隔符：使用连字符 "-" 分隔
       separator: "-"
 
+  # 配置项 2: Go 模块依赖更新
   - package-ecosystem: "gomod"
+    # 清单文件所在目录（"/" 表示仓库根目录，go.mod 文件位于根目录）
     directory: "/"
+    # 更新计划配置
     schedule:
+      # 检查更新频率：每天检查一次
       interval: "daily"
+      # 时区设置：使用中国标准时间（UTC+8）
       timezone: "Asia/Shanghai"
+      # 检查时间：每天 07:00（北京时间）
       time: "07:00"
+    # Pull Request 分支命名配置
     pull-request-branch-name:
+      # 分支名称分隔符：使用连字符 "-" 分隔
       separator: "-"

@@ -1,3 +1,5 @@
+// dat_out.go V2Ray GeoIP dat 输出插件
+// 将容器中的数据转换为 V2Ray GeoIP dat 格式并输出到文件
 package v2ray
 
 import (
@@ -16,44 +18,67 @@ import (
 )
 
 const (
+	// TypeGeoIPDatOut 插件类型标识符
 	TypeGeoIPDatOut = "v2rayGeoIPDat"
+	// DescGeoIPDatOut 插件描述
 	DescGeoIPDatOut = "Convert data to V2Ray GeoIP dat format"
 )
 
 var (
-	defaultOutputName = "geoip.dat"
-	defaultOutputDir  = filepath.Join("./", "output", "dat")
+	// 默认输出文件名和目录路径
+	defaultOutputName = "geoip.dat"                        // 默认输出文件名
+	defaultOutputDir  = filepath.Join("./", "output", "dat") // 默认输出目录
 )
 
 func init() {
+	// 注册 V2Ray GeoIP dat 输出转换器配置创建器
 	lib.RegisterOutputConfigCreator(TypeGeoIPDatOut, func(action lib.Action, data json.RawMessage) (lib.OutputConverter, error) {
 		return newGeoIPDatOut(action, data)
 	})
+	// 注册 V2Ray GeoIP dat 输出转换器
 	lib.RegisterOutputConverter(TypeGeoIPDatOut, &GeoIPDatOut{
 		Description: DescGeoIPDatOut,
 	})
 }
 
+// newGeoIPDatOut 创建 V2Ray GeoIP dat 输出转换器
+// action: 操作类型（通常为 output）
+// data: JSON 配置数据，包含：
+//   - outputName: 输出文件名（可选，默认为 "geoip.dat"）
+//   - outputDir: 输出目录（可选，为空则使用默认目录）
+//   - wantedList: 要输出的列表名称（可选）
+//   - excludedList: 要排除的列表名称（可选）
+//   - oneFilePerList: 是否为每个列表生成一个文件（可选，默认为 false）
+//   - onlyIPType: 仅输出的 IP 类型（可选）
+//
+// 内部逻辑：
+// 1. 解析 JSON 配置数据
+// 2. 如果未指定输出文件名，默认为 "geoip.dat"
+// 3. 如果未指定输出目录，使用默认目录
+// 4. 创建并返回转换器实例
 func newGeoIPDatOut(action lib.Action, data json.RawMessage) (lib.OutputConverter, error) {
 	var tmp struct {
-		OutputName     string     `json:"outputName"`
-		OutputDir      string     `json:"outputDir"`
-		Want           []string   `json:"wantedList"`
-		Exclude        []string   `json:"excludedList"`
-		OneFilePerList bool       `json:"oneFilePerList"`
-		OnlyIPType     lib.IPType `json:"onlyIPType"`
+		OutputName     string     `json:"outputName"`     // 输出文件名
+		OutputDir      string     `json:"outputDir"`      // 输出目录
+		Want           []string   `json:"wantedList"`     // 要输出的列表名称
+		Exclude        []string   `json:"excludedList"`   // 要排除的列表名称
+		OneFilePerList bool       `json:"oneFilePerList"` // 是否为每个列表生成一个文件
+		OnlyIPType     lib.IPType `json:"onlyIPType"`     // 仅输出的 IP 类型
 	}
 
+	// 解析 JSON 配置数据
 	if len(data) > 0 {
 		if err := json.Unmarshal(data, &tmp); err != nil {
 			return nil, err
 		}
 	}
 
+	// 如果未指定输出文件名，使用默认值
 	if tmp.OutputName == "" {
 		tmp.OutputName = defaultOutputName
 	}
 
+	// 如果未指定输出目录，使用默认目录
 	if tmp.OutputDir == "" {
 		tmp.OutputDir = defaultOutputDir
 	}
@@ -71,16 +96,17 @@ func newGeoIPDatOut(action lib.Action, data json.RawMessage) (lib.OutputConverte
 	}, nil
 }
 
+// GeoIPDatOut V2Ray GeoIP dat 输出转换器结构
 type GeoIPDatOut struct {
-	Type           string
-	Action         lib.Action
-	Description    string
-	OutputName     string
-	OutputDir      string
-	Want           []string
-	Exclude        []string
-	OneFilePerList bool
-	OnlyIPType     lib.IPType
+	Type           string       // 转换器类型
+	Action         lib.Action   // 操作类型
+	Description    string       // 描述信息
+	OutputName     string       // 输出文件名
+	OutputDir      string       // 输出目录
+	Want           []string     // 要输出的列表名称
+	Exclude        []string     // 要排除的列表名称
+	OneFilePerList bool         // 是否为每个列表生成一个文件
+	OnlyIPType     lib.IPType   // 仅输出的 IP 类型
 }
 
 func (g *GeoIPDatOut) GetType() string {

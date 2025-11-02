@@ -1,21 +1,29 @@
+// geoip.proto V2Ray GeoIP 数据格式的 Protocol Buffers 定义文件
+// 定义用于 V2Ray GeoIP dat 文件的二进制数据格式
 syntax = "proto3";
 
 package geoip.plugin.v2ray;
 option go_package = "github.com/Loyalsoldier/geoip/plugin/v2ray";
 
+// CIDR 表示一个 CIDR 块（IP 地址段）
 message CIDR {
-  // IP address, should be either 4 or 16 bytes.
+  // IP 地址，应为 4 字节（IPv4）或 16 字节（IPv6）
   bytes ip = 1;
 
-  // Number of leading ones in the network mask.
+  // 网络掩码中前导 1 的数量（前缀长度）
   uint32 prefix = 2;
 }
 
+// GeoIP 表示一个国家/地区的 IP 地址段列表
 message GeoIP {
+  // 国家代码（ISO 3166-1 alpha-2 格式，如 "CN", "US"）
   string country_code = 1;
+  // CIDR 列表，包含该国家/地区的所有 IP 地址段
   repeated CIDR cidr = 2;
 }
 
+// GeoIPList 表示整个 GeoIP 数据文件的内容
 message GeoIPList {
+  // GeoIP 条目列表，每个条目代表一个国家/地区的 IP 地址段
   repeated GeoIP entry = 1;
 }
